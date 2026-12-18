@@ -19,6 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Clones rebuilt for Herdr 0.1.21.
+- The Disconnected agent label uses the sheet's 11 px trailing detail size.
 - Containers follows Herdr's sheet design (0.1.19+): no panel surface or top rule, sheet headings and group
   headings, 30 px rows with 7 px corners and the `selected` background for the shown space, theme status colors,
   outlined buttons with a solid one for the action that goes ahead, and detail lines aligned under the name.
