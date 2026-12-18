@@ -2,9 +2,19 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { exec, hc, machines, spaces, run, theme, layout, shared, setShared, nextCommand, window } from "herdr";
+import { exec, hc, machines, spaces, run, theme, layout, shared, setShared, nextCommand, window, home } from "herdr";
 
 const icon = (name) => `mods/workspace-chrome/${name}.svg`;
+// Lines under a row start under its name: the row's 8 px padding, 16 px icon and 7 px gap.
+const SUB = 31;
+const tilde = (path) => path && home() && (path === home() || path.startsWith(home() + "/")) ? "~" + path.slice(home().length) : path;
+// The sheet's small button: outlined and quiet; the one that goes ahead is solid.
+const actionButton = (t, id, label, action, primary = false) => div().id(id).h(22).px(8).flex_none().flex().items_center()
+  .rounded(6).text_size(11.5).font_medium().cursor_pointer()
+  .when(primary, (el) => el.bg(t.solid).text_color(t.solid_foreground).hover((s) => s.opacity(0.88)))
+  .when(!primary, (el) => el.border_1().border_color(t.border).text_color(t.foreground).hover((s) => s.bg(t.hover)))
+  .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+  .on_click((_e, cx) => { cx.stop_propagation(); action(cx); }).child(label);
 const setting = (key, fallback) => shared(`containers.${key}`) ?? fallback;
 const removingNames = () => new Set(shared("containers.removing") ?? []);
 const safe = (p) => p.catch((e) => ({ code: 1, stderr: String(e), stdout: "" }));
@@ -369,14 +379,11 @@ export default class Containers extends View {
     const loading = !ready && machine?.layout === "loading";
     const progress = { connecting: "Connecting…", starting: "Starting…", repairing: "Repairing…", disconnecting: "Disconnecting…" }[state];
     const problem = state && !progress && !["confirm", "disconnect-confirm"].includes(state) ? state : null;
-    const button = (label, action) => div().id(`${label.toLowerCase()}-${row.id}`).h(22).px(7).flex_none()
-      .rounded(5).bg(t.raised).text_size(10.5).text_color(t.foreground).cursor_pointer()
-      .hover((el) => el.bg(t.hover)).flex().items_center()
-      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-      .on_click((_e, cx) => { cx.stop_propagation(); action(cx); }).child(label);
+    const button = (label, action) => actionButton(t, `${label.toLowerCase()}-${row.id}`, label, action);
     return v_flex().flex_none()
       .child(h_flex().id(`container-${row.id}`).h(30).px(compact ? 2 : 8)
-        .gap(compact ? 1 : 9).items_center().rounded(8).cursor_pointer()
+        .gap(compact ? 1 : 7).items_center().rounded(7).cursor_pointer()
+        .when(active, (el) => el.bg(t.selected))
         .when(!active, (el) => el.hover((s) => s.bg(t.hover)))
         // The rail has no room for lines below a row: what they'd say goes in its tooltip.
         .when(compact, (el) => el.justify_center().when(Boolean(progress || problem), (el) => el.tooltip(progress || problem)))
@@ -385,22 +392,22 @@ export default class Containers extends View {
         .child(div().id(`container-icon-${row.id}`).flex_none()
           .when(row.kind === "devcontainer" && !row.has_feature,
             (el) => el.tooltip("Rebuilds need Repair - add the herdr-core Feature"))
-          .child(svg(icon(row.kind === "devcontainer" ? "folder" : "server")).size(compact ? 12 : 18).text_color(t.muted)))
+          .child(svg(icon(row.kind === "devcontainer" ? "folder" : "server")).size(compact ? 12 : 16).text_color(t.muted)))
         .when(!compact, (el) => el.child(h_flex().flex_1().min_w(0).gap(5).items_center()
           .child(div().min_w(0).max_w(150).truncate().text_color(stopped || disconnected || state === "disconnecting" ? t.dim : t.foreground).child(row.name))
-          .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.dim).child(detail || row.kind))))
-        .when(!compact && (paused || stopped), (el) => el.child(div().text_size(10.5).text_color(paused ? t.blocked : t.dim)
+          .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.dim).child(tilde(detail) || row.kind))))
+        .when(!compact && (paused || stopped), (el) => el.child(div().flex_none().text_size(11.5).text_color(paused ? t.blocked : t.dim)
           .child(paused ? "Paused" : "Stopped")))
-        .when(!compact && disconnected, (el) => el.child(div().text_size(10.5).text_color(t.dim).child("Disconnected")))
+        .when(!compact && disconnected, (el) => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child("Disconnected")))
         .when(!compact && Boolean(saved) && !disconnected && !paused && !stopped, (el) => el.child(div().id(`status-${row.id}`)
-          .size(7).flex_none().rounded(4).bg(ready ? t.ansi2 : loading ? t.working : t.blocked)
+          .size(7).flex_none().rounded_full().bg(ready ? t.done : loading ? t.working : t.blocked)
           .tooltip(ready ? "Connected" : loading ? "Loading…" : "Unreachable")))
         .when(!compact && stopped && state !== "starting", (el) => el.child(button("Start", (cx) => this.start(row, cx))))
         .when(!compact && repair && !["repairing", "connecting"].includes(state),
           (el) => el.child(button("Repair", (cx) => this.repair(row, saved, cx))))
         .when(!compact && Boolean(saved),
           (el) => el.child(div().id(`disconnect-action-${row.id}`)
-          .p(4).flex_none().rounded(5).text_color(t.dim).cursor_pointer()
+          .p(4).flex_none().rounded(4).text_color(t.dim).cursor_pointer()
           .hover((s) => s.bg(t.hover).text_color(t.foreground))
           .tooltip("Disconnect machine").flex().items_center().justify_center()
           .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
@@ -411,38 +418,34 @@ export default class Containers extends View {
             cx.notify();
           }).child(svg(icon("x")).size(12).flex_none()))))
       .when(!compact && repair && !row.has_feature && !["repairing", "connecting"].includes(state),
-        (el) => el.child(div().px(12).pb(5).text_size(11).text_color(t.dim)
+        (el) => el.child(div().pl(SUB).pr(8).pb(5).text_size(11.5).text_color(t.dim)
           .child("Rebuilds need Repair - add the herdr-core Feature")))
-      .when(state === "confirm", (el) => el.child(v_flex().px(12).pb(7).gap(5)
-        .child(div().text_size(11).text_color(t.muted).child(`Connecting copies herdr-core into ${row.name}`))
+      .when(state === "confirm", (el) => el.child(v_flex().pl(SUB).pr(8).pb(7).gap(6)
+        .child(div().text_size(11.5).text_color(t.muted).child(`Connecting copies herdr-core into ${row.name}`))
         .child(h_flex().gap(6)
-          .child(div().id(`connect-${row.id}`).px(8).h(24).rounded(6).bg(t.raised).border_1().border_color(t.input)
-            .text_size(11).text_color(t.foreground).cursor_pointer().hover((s) => s.bg(t.hover))
-            .flex().items_center().on_click((_e, cx) => this.open(row, cx, true)).child("Connect"))
-          .child(div().id(`cancel-${row.id}`).px(8).h(24).rounded(6)
-            .text_size(11).text_color(t.muted).cursor_pointer().hover((s) => s.bg(t.hover))
-            .flex().items_center().on_click((_e, cx) => { delete this.state[row.id]; cx.notify(); }).child("Cancel")))))
-      .when(!compact && state === "disconnect-confirm", (el) => el.child(v_flex().px(12).pb(7).gap(5)
-        .child(div().text_size(11).text_color(t.muted)
+          .child(actionButton(t, `connect-${row.id}`, "Connect", (cx) => this.open(row, cx, true), true))
+          .child(actionButton(t, `cancel-${row.id}`, "Cancel", (cx) => { delete this.state[row.id]; cx.notify(); })))))
+      .when(!compact && state === "disconnect-confirm", (el) => el.child(v_flex().pl(SUB).pr(8).pb(7).gap(6)
+        .child(div().text_size(11.5).text_color(t.muted)
           .child(`Close ${spaceCount} space${spaceCount === 1 ? "" : "s"} and disconnect?`))
         .child(h_flex().gap(6)
-          .child(button("Disconnect", (cx) => this.disconnect(row, saved, cx)))
+          .child(actionButton(t, `disconnect-${row.id}`, "Disconnect", (cx) => this.disconnect(row, saved, cx), true))
           .child(button("Cancel", (cx) => { delete this.state[row.id]; cx.notify(); })))))
-      .when(!compact && Boolean(progress), (el) => el.child(div().px(12).pb(5).text_size(11).text_color(t.dim).child(progress)))
-      .when(!compact && Boolean(problem), (el) => el.child(div().px(12).pb(5).text_size(11).text_color(t.blocked).child(problem)));
+      .when(!compact && Boolean(progress), (el) => el.child(div().pl(SUB).pr(8).pb(5).text_size(11.5).text_color(t.dim).child(progress)))
+      .when(!compact && Boolean(problem), (el) => el.child(div().pl(SUB).pr(8).pb(5).text_size(11.5).text_color(t.blocked).child(problem)));
   }
 
   goneRow(t, machine, unknown) {
     const state = this.goneState[machine.name];
-    return v_flex().flex_none().px(8).py(4).gap(3)
-      .child(h_flex().gap(7).items_center()
-        .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child(machine.name))
-        .when(!unknown && state !== "forgetting", (el) => el.child(div().id(`forget-${machine.name}`)
-          .h(22).px(7).rounded(5).bg(t.raised).text_size(10.5).text_color(t.foreground)
-          .cursor_pointer().hover((s) => s.bg(t.hover)).flex().items_center()
-          .on_click((_e, cx) => this.forget(machine, cx)).child("Forget"))))
-      .child(div().text_size(10.5).text_color(t.dim).child(unknown ? this.error === "Docker isn't running" ? "Disconnected" : "container status unknown" : "container removed"))
-      .when(Boolean(state), (el) => el.child(div().text_size(10.5)
+    return v_flex().flex_none()
+      .child(h_flex().h(30).px(8).gap(7).items_center().rounded(7)
+        .child(svg(icon("server")).size(16).flex_none().text_color(t.dim))
+        .child(h_flex().flex_1().min_w(0).gap(5).items_center()
+          .child(div().min_w(0).max_w(150).truncate().text_color(t.dim).child(machine.name))
+          .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.dim)
+            .child(unknown ? this.error === "Docker isn't running" ? "Disconnected" : "status unknown" : "removed")))
+        .when(!unknown && state !== "forgetting", (el) => el.child(actionButton(t, `forget-${machine.name}`, "Forget", (cx) => this.forget(machine, cx)))))
+      .when(Boolean(state), (el) => el.child(div().pl(SUB).pr(8).pb(5).text_size(11.5)
         .text_color(state === "forgetting" ? t.dim : t.blocked)
         .child(state === "forgetting" ? "Forgetting…" : state)));
   }
@@ -464,29 +467,29 @@ export default class Containers extends View {
     const groupHeader = (id, label, count) => {
       const open = !folded.has(id);
       return h_flex().id(`containers-group-${id}`)
-        .px(8).pt(8).h(30).flex_none().gap(6).items_center().text_size(11).font_medium()
-        .cursor_pointer()
+        .mt(4).h(26).px(8).flex_none().gap(7).items_center().text_size(11.5)
+        .rounded(7).hover((s) => s.bg(t.hover)).cursor_pointer()
         .on_click((_e, cx) => {
           open ? folded.add(id) : folded.delete(id);
           setShared("containers.folded", [...folded]);
           cx.notify();
         })
-        .child(div().truncate().text_color(t.dim).child(label))
+        .child(div().font_medium().truncate().text_color(t.muted).child(label))
         .child(div().text_color(t.dim).child(String(count)))
         .child(div().flex_1())
-        .when(!open, (el) => el.child(svg(icon("chevron-right")).size(11).flex_none().text_color(t.dim)));
+        .when(!open, (el) => el.child(svg(icon("chevron-right")).size(13).flex_none().text_color(t.dim)));
     };
     const section = (id, label, list, renderRow) => list.length ? [
       groupHeader(id, label, list.length),
       ...(folded.has(id) ? [] : list.map(renderRow)),
     ] : [];
-    return v_flex().size_full().min_h(0).bg(t.chrome).border_t(1).border_color(t.border).text_size(13)
-      .child(h_flex().id("containers-header").h(31).flex_none().pl(compact ? 2 : 16).pr(compact ? 2 : 10)
+    return v_flex().size_full().min_h(0).text_size(13)
+      .child(h_flex().id("containers-header").h(30).flex_none().mx(compact ? 0 : 8).px(compact ? 2 : 8)
         .items_center().cursor_pointer().on_click(() => this.toggleCollapse())
         .when(!compact, (el) => el.child(div().text_size(11.5).font_medium().text_color(t.dim).child("Containers")))
         .child(div().flex_1())
-        .child(svg(icon(collapsed ? "chevron-right" : "chevron-down")).size(11).flex_none().text_color(t.dim)))
-      .when(!collapsed, (el) => el.child(v_flex().flex_1().min_h(0).px(compact ? 0 : 8).overflow_y_scrollbar().mode("always")
+        .child(svg(icon(collapsed ? "chevron-right" : "chevron-down")).size(13).flex_none().text_color(t.dim)))
+      .when(!collapsed, (el) => el.child(v_flex().flex_1().min_h(0).px(compact ? 0 : 8).overflow_y_scrollbar().mode("hover")
         .when(Boolean(this.error), (el) => el.child(div().px(8).py(5).text_size(11.5).text_color(t.blocked).child(this.error)))
         .when(!this.error && Boolean(this.machineError), (el) => el.child(div().px(8).py(5).text_size(11.5).text_color(t.blocked).child(this.machineError)))
         .when(!this.error && this.rows === null, (el) => el.child(div().px(8).py(5).text_size(11.5).text_color(t.dim).child("Finding containers…")))

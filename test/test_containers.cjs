@@ -54,7 +54,7 @@ function app() {
       if (name === "layout.resize") find(tree, args.id).size = "px" in args ? { px: args.px } : { weight: args.weight };
     },
     theme: () => new Proxy({}, { get: (_, key) => key }),
-    layout: () => tree, props: () => currentProps, window: () => win,
+    layout: () => tree, props: () => currentProps, window: () => win, home: () => "/home/me",
     shared: (key) => values.get(key), setShared: (key, value) => { events.push(["shared", key, value]); values.set(key, value); },
     nextCommand: () => next(), openOverlay: (spec) => overlays.push(spec), closeOverlay: () => {},
     Date, console,
@@ -178,15 +178,17 @@ test("group counts follow visible rows and folded groups keep their counts", () 
   assert.deepEqual([...a.values.get("containers.folded")], ["other", "gone"]);
 });
 
-test("only inactive container rows and their x buttons hover", () => {
+test("rows, their x buttons and group headings hover; the section heading does not", () => {
   const a = app();
   a.view.rows = [{ id: "dev-id", name: "dev", kind: "devcontainer", state: "running", via: "via", has_feature: true }];
   a.view.added = [{ name: "dev", via: true, target: "via", state: "connected" }];
   a.view.gone = [{ name: "old" }];
   const tree = a.view.render();
-  for (const id of ["containers-header", "containers-group-dev", "containers-group-gone"]) {
+  // As the sheet's Spaces and Agents headings (no hover) and its agent groups (hover).
+  assert.equal(find(tree, "containers-header").hovered, false);
+  for (const id of ["containers-group-dev", "containers-group-gone"]) {
     assert.ok(find(tree, id), id);
-    assert.equal(find(tree, id).hovered, false, id);
+    assert.equal(find(tree, id).hovered, true, id);
   }
   assert.equal(find(tree, "containers-header").kids.at(-1).hovered, false);
   assert.equal(find(tree, "container-dev-id").hovered, true);
@@ -208,15 +210,15 @@ test("a long name truncates instead of running under Stopped and Start", () => {
   assert.deepEqual(labels(row).slice(-2), ["Stopped", "Start"]);
 });
 
-test("group headers match the Agents group header; the section title has no count", () => {
+test("group headers match the sheet's agent group header; the section title has no count", () => {
   const a = app();
   a.view.rows = [{ id: "dev-id", name: "dev", kind: "devcontainer", state: "running", via: "via" }];
   const tree = a.view.render();
   const group = find(tree, "containers-group-dev");
-  const geometry = ["px", "pt", "h", "flex_none", "gap", "items_center", "text_size", "font_medium"];
+  const geometry = ["mt", "px", "h", "flex_none", "gap", "items_center", "text_size", "rounded"];
   assert.deepEqual(group.calls.filter(([name]) => geometry.includes(name)),
-    [["px", 8], ["pt", 8], ["h", 30], ["flex_none"], ["gap", 6], ["items_center"], ["text_size", 11], ["font_medium"]]);
-  assert.deepEqual(group.kids[0].calls, [["truncate"], ["text_color", "dim"]]);
+    [["mt", 4], ["h", 26], ["px", 8], ["flex_none"], ["gap", 7], ["items_center"], ["text_size", 11.5], ["rounded", 7]]);
+  assert.deepEqual(group.kids[0].calls, [["font_medium"], ["truncate"], ["text_color", "muted"]]);
   assert.deepEqual(group.kids[1].calls, [["text_color", "dim"]]);
   const title = find(tree, "containers-header").kids[0];
   assert.deepEqual([title.calls, title.kids], [[["text_size", 11.5], ["font_medium"], ["text_color", "dim"]], ["Containers"]]);
