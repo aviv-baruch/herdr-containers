@@ -210,7 +210,7 @@ export default class Agents extends View {
 
   // compact: a ! for blocked where a header already says "Needs you".
   status(t, a, compact = false) {
-    if (a.status === "disconnected") return div().flex_none().text_size(10.5).text_color(t.dim).child("disconnected");
+    if (a.status === "disconnected") return div().flex_none().text_size(11).text_color(t.dim).child("disconnected");
     const color = t[a.status] ?? t.dim;
     if (a.status === "working") return svg("mods/workspace-chrome/spinner.svg").size(12).mx(1).flex_none().text_color(t.working).spin(900);
     if (a.status === "blocked" && compact) return div().size(14).flex_none().rounded(4).bg(t.blocked + "26").text_size(10.5).font_bold().text_color(t.blocked).flex().items_center().justify_center().child("!");

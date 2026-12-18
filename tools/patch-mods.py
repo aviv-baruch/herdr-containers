@@ -66,7 +66,7 @@ def agents(source):
                   '    const spaceMachine = new Map(spaces().map((s) => [s.id, s.machine]));\n'
                   '    const disconnected = (a) => down.has(spaceMachine.get(a.space));\n')
     source = once(source, '    const color = t[a.status] ?? t.dim;\n',
-                  '    if (a.status === "disconnected") return div().flex_none().text_size(10.5).text_color(t.dim).child("disconnected");\n'
+                  '    if (a.status === "disconnected") return div().flex_none().text_size(11).text_color(t.dim).child("disconnected");\n'
                   '    const color = t[a.status] ?? t.dim;\n')
     source = once(source, '      .child(this.status(t, { status: st }, compact));\n',
                   '      .child(this.status(t, { status: s.disconnected ? "disconnected" : st }, compact));\n')
