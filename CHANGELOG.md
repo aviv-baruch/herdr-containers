@@ -19,6 +19,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Containers follows Herdr's sheet design (0.1.19+): no panel surface or top rule, sheet headings and group
+  headings, 30 px rows with 7 px corners and the `selected` background for the shown space, theme status colors,
+  outlined buttons with a solid one for the action that goes ahead, and detail lines aligned under the name.
+
 - Clones rebuilt for Herdr 0.1.18.
 - Spaces and Settings patch anchors match Herdr 0.1.16+ (the space name's
   new width props, the Settings `notify` import); daily rebuilds had failed
